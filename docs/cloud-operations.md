@@ -2,7 +2,8 @@
 
 [System overview](../README.md) · [Dated evidence](current-state.md) · [Decisions](decisions.md)
 
-**Base controls verified October 11; scoped repairs verified November 1–2, 2026.** The gross budget is **$250/month across
+**Base controls verified October 11; scoped repairs verified November 1–2; account defaults and
+client-path alarms added December 5, 2026.** The gross budget is **$250/month across
 all AWS workloads**, with $225 planned usage and a $25 reserve. Logging, monitoring,
 origin protection and storage controls are live. Operations-host database/configuration recovery and the portal real-backup
 restore passed; the daily operations backup timer is enabled.
@@ -67,7 +68,7 @@ actual billing as logs, snapshots, retention and CI usage appear.
 
 | Control | Live verification | Boundary |
 | :-- | :-- | :-- |
-| Multi-region account CloudTrail | Existing trail now also delivers to CloudWatch with 14-day retention and root-use, privileged-IAM and trail-change alerts | Account trail; no organization trail, paid data events or immutable retention |
+| Multi-region account CloudTrail | Existing trail now also delivers to CloudWatch with root-use, privileged-IAM and trail-change alerts; retention 14 days in October, 90 days since December 5 | Account trail; no organization trail, paid data events or immutable retention |
 | ALB access logs | Enabled; delivery observed in private SSE-S3 storage with seven-day retention | Delivery does not establish application recovery |
 | Audit storage | Private, owner-enforced, encrypted and versioned S3; TLS-only client access; 365-day current/noncurrent retention | An administrator can still change AWS controls |
 | Terraform state transport | Existing private/versioned state bucket now denies insecure client transport | Root normal plan returned exit 0 with no actions on October 11; CI remains static only, with no automatic apply |
@@ -75,6 +76,10 @@ actual billing as logs, snapshots, retention and CI usage appear.
 | External-access analyzer | Free account analyzer ACTIVE; 12 initial non-public IAM trust findings inspected against actual role policies | Findings remain active for intended-access and recovery review; no broad archive rules |
 | CRM and quote deletion protection | Both tables ACTIVE and protected; existing 35-day PITR retained | Does not prevent authorized item deletion or prove restoration |
 | Backup completion | New scripts require valid source coverage, successful archive upload and a final checksum receipt; unique keys separate concurrent runs | Media and logical database copies are not a coordinated application snapshot |
+| Snapshot public-access block | Public sharing of disk snapshots blocked in the primary region since December 5; state read back | Sharing with a named account still works; other regions untouched |
+| Instance metadata default | New instances in the primary region default to token-required metadata since December 5; running instances unchanged | A launch-time default, not a change to existing hosts; no account hop limit is set |
+| IAM password policy | Length 14, four character classes, reuse prevention, no expiry; read back December 5 | Governs IAM user console passwords only, not root or single sign-on |
+| Rejected-traffic flow logs | Delivery status SUCCESS and real records observed December 5; 30-day retention | One of three networks; refused traffic only, so it cannot show what a host connected to |
 | Independent backup monitoring | Lambda checks database, media and operations backups; all three streams healthy and alarms OK with actions enabled; dedicated Terraform plan has no changes | Receipt/metadata checks do not prove restored data or notification delivery |
 
 The isolated foundation stack applied eleven resource/setting additions, with no
@@ -100,7 +105,8 @@ CloudWatch evaluates all three health streams and treats missing metrics as brea
 covering a stopped scheduler or monitor as well as stale backups. AWS evaluation
 windows and service delays mean this is not an exact 30-minute detection promise.
 Logs retain 14 days. The account has ten unreserved concurrent Lambda executions;
-the monitor shares that pool and has no dedicated concurrency guarantee.
+the monitor shares that pool and has no dedicated concurrency guarantee. That
+pool was measured at its limit on ten of the 14 days to December 5.
 
 Acceptance on October 9 verified the deployed code hash, actual healthy results,
 two scheduled invocations, both production alarms OK with notifications enabled,
@@ -125,6 +131,10 @@ exception and remain preserved. New alarms do not provide application failover.
 
 The quoted alarm counts describe the October batch. November added one separate
 daily-summary outcome alarm; existing error thresholds and recovery actions remain.
+December 5 added seven alarms for the client request path and account Lambda
+saturation ([dated record](current-state.md#account-defaults-client-path-alarms-and-a-state-restore-drill--december-5-2026)).
+They notify when they fire and are silent when they clear, and their delivery
+has not been tested by injecting a failure.
 
 Until November 14 the anchor's root and data-disk signals both measured the root
 filesystem. The data-disk signal now measures the database volume; its alarm and

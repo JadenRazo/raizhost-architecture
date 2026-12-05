@@ -2,6 +2,59 @@
 
 [System overview](../README.md) · [Design decisions](decisions.md)
 
+## Account defaults, client-path alarms and a state restore drill — December 5, 2026
+
+Three additive changes were applied to the primary account on December 5, each
+from a saved Terraform plan that an independent review had read first. Nothing
+was replaced or deleted, and no site, function, API or database was changed.
+
+| Change | Applied | Verified by |
+| :-- | :-- | :-- |
+| Account defaults: public sharing of disk snapshots blocked in the primary region; new instances default to token-required instance metadata; an IAM password policy with no expiry; rejected-traffic flow logs for the production network; the queryable copy of management events kept 90 days instead of 14 | 7 added, 1 changed, 0 destroyed | Each setting read back from the API; both running instances unchanged; flow-log delivery status and real records observed; a no-change plan afterwards |
+| Alarms on the path a paying customer's request takes: 5xx at each client-facing HTTP API, execution errors on each client-facing function, and sustained account Lambda saturation | 7 added, 0 changed, 0 destroyed | Alarm names shown to be unused beforehand; each alarm's metric series shown to have data; all seven reached OK; earlier alarms unchanged; a no-change plan afterwards |
+| Cost allocation: five more tag keys activated beside the existing one, and a written tagging standard | 6 added, 0 changed, 0 destroyed | Active key list read back; budgets unchanged; a no-change plan afterwards |
+
+Two findings from the measurements matter more than the changes:
+
+- **The shared Lambda limit is refusing requests.** The account allows ten
+  concurrent executions across every function. Over the 14 days to December 5
+  that limit was reached on ten days, and one client-facing API returned 5xx to
+  24 requests in three five-minute windows. The new alarms make each such window
+  visible and name the affected path. They do not prevent it.
+- **The limit was deliberately not raised.** It is also the only bound on how
+  many database connections the functions can open against the shared anchor.
+  A quota increase is prepared and switched off until it can ship together with
+  per-route request limits or per-function reserved concurrency.
+
+What review changed before anything was applied: the first draft of the account
+defaults set a metadata hop limit that would have loosened, not tightened, the
+boundary for instances that do not set their own; and the first 5xx alarm rule,
+backtested against the same 14 days, would have fired for none of the three
+real incidents. Both were corrected and re-reviewed.
+
+Separately, the lab's Terraform state was damaged on purpose twice (once made
+unreadable, once emptied) and restored both times by copying an earlier object
+version forward. Each restore was byte-identical to the baseline and was
+followed by a no-change plan. The procedure and its limits are in
+[the lab's pull request 2](https://github.com/JadenRazo/eks-compute-operations-lab/pull/2).
+The drill covered one small state and did not exercise the production state
+bucket.
+
+Limits of this record:
+
+- Flow logs cover one of three networks and record refused traffic only.
+- The password policy does not govern the root user or single sign-on users.
+- The new alarms are silent when they clear, and no notification from them has
+  been tested by injecting a failure.
+- Tag activation attributes nothing retroactively and tags no resource. About
+  64% of November usage carried no value for the primary cost tag.
+- One infrastructure stack's deployed state was found to be ahead of its main
+  branch: two alarms applied in November from a pull request that is still
+  open. The December alarms are stacked on that branch until it merges.
+
+Private resource identities, plans, review verdicts and command output remain
+in the infrastructure repository's evidence record.
+
 ## Database storage move — November 14, 2026
 
 The anchor's PostgreSQL data now lives on the host's dedicated data volume
