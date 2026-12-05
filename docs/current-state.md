@@ -21,10 +21,13 @@ Two findings from the measurements matter more than the changes:
   that limit was reached on ten days, and one client-facing API returned 5xx to
   24 requests in three five-minute windows. The new alarms make each such window
   visible and name the affected path. They do not prevent it.
-- **The limit was deliberately not raised.** It is also the only bound on how
-  many database connections the functions can open against the shared anchor.
-  A quota increase is prepared and switched off until it can ship together with
-  per-route request limits or per-function reserved concurrency.
+- **The limit was not raised in this batch.** A higher limit lets a request
+  flood run more functions at once, and at the time no API had a request
+  ceiling. The quota request is prepared and paired with a ceiling on each
+  live API as the next change. An earlier draft of this record said the limit
+  was the only bound on database connections; that was wrong. The functions
+  reach the database through a connection pooler that bounds server
+  connections per database, which was confirmed from the running system.
 
 What review changed before anything was applied: the first draft of the account
 defaults set a metadata hop limit that would have loosened, not tightened, the
